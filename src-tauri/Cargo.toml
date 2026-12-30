@@ -1,0 +1,26 @@
+[package]
+name = "quizforge"
+version = "1.0.0"
+description = "QuizForge (题铸) - Local-first cross-platform hybrid question bank and study app"
+authors = ["QuizForge Contributors"]
+edition = "2021"
+
+[lib]
+name = "quizforge_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-http = { version = "2", default-features = false, features = ["native-tls", "http2", "charset", "system-proxy"] }
+
+[target.'cfg(not(windows))'.dependencies]
+tauri-plugin-http = "2"
