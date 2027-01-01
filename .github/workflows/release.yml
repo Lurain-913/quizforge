@@ -1,4 +1,4 @@
-name: Release (Windows / macOS / Android / iOS)
+name: Release (Windows / macOS / Android)
 
 on:
   push:
@@ -109,57 +109,11 @@ jobs:
           path: out-android/*.apk
           if-no-files-found: warn
 
-  build-ios:
-    name: Build iOS Unsigned (.ipa)
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios
-      - run: npm ci
-      - name: Ensure xcodegen is installed
-        run: command -v xcodegen || brew install xcodegen
-      - run: npx tauri ios init --ci
-      - name: Build unsigned iOS app & pack IPA
-        run: |
-          npm run build
-          PROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n 1)
-          if [ -z "$PROJ" ]; then echo "No .xcodeproj found"; exit 1; fi
-          SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{found=1; next} found && NF {gsub(/^[ \t]+/, ""); print; exit}')
-          echo "Building Xcode project=$PROJ scheme=$SCHEME"
-          xcodebuild \
-            -project "$PROJ" \
-            -scheme "$SCHEME" \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/ios \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            build
-          mkdir -p out-ios/Payload
-          APP_PATH=$(find build/ios/Build/Products/Release-iphoneos -name "*.app" -maxdepth 2 | head -n 1)
-          if [ -z "$APP_PATH" ]; then echo "No .app found"; exit 1; fi
-          cp -R "$APP_PATH" out-ios/Payload/
-          (cd out-ios && zip -r QuizForge-iOS-unsigned.ipa Payload)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios-unsigned-ipa
-          path: out-ios/QuizForge-iOS-unsigned.ipa
-          if-no-files-found: warn
-
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-macos, build-android, build-ios]
+    needs: [build-windows, build-macos, build-android]
     runs-on: ubuntu-latest
-    if: always() && startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -183,6 +137,5 @@ jobs:
             ## QuizForge (题铸) 安装包说明
 
             - **Windows**: 下载 `.exe` 安装包（或 `.msi`）直接运行。
-            - **macOS**: 下载 `.dmg`，拖入「应用程序」即可。
-            - **Android**: 下载 `.apk`（arm64 通用现代手机）安装使用。
-            - **iOS (未签名)**: 下载 `QuizForge-iOS-unsigned.ipa`，通过 **AltStore / SideStore / TrollStore / Sideloadly** 自签名安装（无需苹果开发者账号）。
+            - **macOS**: 下载 `.dmg`（Intel & Apple Silicon 通用），拖入「应用程序」即可。
+            - **Android**: 下载 `.apk`（arm64 已签名）直接安装使用。
